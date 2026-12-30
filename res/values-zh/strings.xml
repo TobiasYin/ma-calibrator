@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MA 音箱校准</string>
+    <string name="app_subtitle">Music Assistant 多协议声学延迟校准工具</string>
+
+    <!-- Login screen -->
+    <string name="login_prompt">请输入 Music Assistant 管理员账号或 Long-Lived Token</string>
+    <string name="login_server_url">服务器地址</string>
+    <string name="login_server_hint">例如 http://192.168.1.100:8095</string>
+    <string name="login_username">管理员用户名</string>
+    <string name="login_username_hint">例如 admin</string>
+    <string name="login_password">密码</string>
+    <string name="login_password_hint">Music Assistant 登录密码</string>
+    <string name="login_btn_password">账号密码登录</string>
+    <string name="login_token_label">或者直接粘贴 Long-Lived Access Token</string>
+    <string name="login_token_hint">在 MA 设置 → 个人资料中生成的 Token</string>
+    <string name="login_btn_token">使用 Token 连接</string>
+    <string name="login_fill_creds">请填写服务器地址、用户名和密码</string>
+    <string name="login_fill_token">请填写服务器地址和 Token</string>
+    <string name="login_connecting">正在连接 Music Assistant…</string>
+    <string name="login_signing_in">正在登录并拉取音箱列表…</string>
+    <string name="login_failed">登录失败: %1$s</string>
+    <string name="login_expired">连接失败或登录已过期: %1$s</string>
+    <string name="login_signed_out">已退出登录</string>
+    <string name="how_it_works_title">原理说明</string>
+    <string name="how_it_works_body">• 复用 Music Assistant 2.11+ 内置 Sendspin 1 Hz 对数扫频同步脉冲流，零网络指令往返抖动。\n• 拿着手机依次走到每台音箱前 20–40 cm 处，点击发声测量并采集 20 次脉冲。\n• 自动补偿手机/服务端晶振漂移与圆周相位跨零，同时自动写回原生 Sendspin (static_delay) 与桥接 AirPlay / Squeezelite (sync_adjust)。</string>
+
+    <!-- Select screen -->
+    <string name="select_title">选择校准音箱</string>
+    <string name="btn_refresh">刷新音箱</string>
+    <string name="btn_switch_account">切换账号</string>
+    <string name="last_apply_title">上次写入结果</string>
+    <string name="orphan_title">检测到服务器上有未结束的校准会话</string>
+    <string name="orphan_desc">当前有 %1$d 台音箱仍被校准会话接管，建议先停止并恢复它们。</string>
+    <string name="orphan_stop_btn">立即停止残留会话并恢复音箱</string>
+    <string name="orphan_stopping">正在停止残留会话并恢复音箱…</string>
+    <string name="orphan_stopped">残留会话已停止，所有音箱已恢复</string>
+    <string name="orphan_stop_failed">停止失败: %1$s</string>
+    <string name="online_speakers_title">在线可校准音箱 (%1$d)</string>
+    <string name="online_speakers_hint">建议将需要一起多房间同步播放的所有音箱勾选在同一次校准中。</string>
+    <string name="no_speakers_found">当前没有发现可用的 Sendspin / AirPlay / Squeezelite 音箱，请检查音箱是否在线。</string>
+    <string name="delay_label_static">static_delay: %1$d ms</string>
+    <string name="delay_label_sync_adjust">sync_adjust: %1$s</string>
+    <string name="delay_label_manual">仅参考（需设备端手调）</string>
+    <string name="badge_silent"> · ⚠ 已静音/音量0，请先调大</string>
+    <string name="badge_busy"> · 播放中</string>
+    <string name="toast_unmute_first">请先在 Music Assistant 中取消「%1$s」的静音或调大音量</string>
+    <string name="options_title">测量参数</string>
+    <string name="chirps_per_speaker">每个音箱采集次数:</string>
+    <string name="chirps_option">%1$d 次</string>
+    <string name="force_takeover_label">强制接管正在播放的音箱（结束后自动恢复）</string>
+    <string name="btn_start_session">开始校准会话</string>
+    <string name="toast_select_two">请至少选择 2 台音箱进行相对延迟校准</string>
+    <string name="toast_need_mic">需要麦克风权限才能测量音箱声学延迟</string>
+    <string name="loading_refreshing">正在刷新音箱列表…</string>
+    <string name="toast_refresh_failed">刷新失败: %1$s</string>
+    <string name="loading_starting">正在创建同步校准会话并锁定 1 Hz 脉冲流…</string>
+    <string name="toast_start_failed">启动校准会话失败: %1$s</string>
+
+    <!-- Measure screen -->
+    <string name="measure_title">逐个音箱测量</string>
+    <string name="session_locked_banner">会话已锁定 · 48 kHz 麦克风持续采集中</string>
+    <string name="btn_abort">中止恢复</string>
+    <string name="abort_dialog_title">中止校准？</string>
+    <string name="abort_dialog_msg">将停止校准脉冲流并自动恢复所有音箱的原音量、静音状态与分组。</string>
+    <string name="abort_dialog_confirm">中止并恢复</string>
+    <string name="abort_dialog_cancel">继续校准</string>
+    <string name="abort_done">已中止校准并恢复所有音箱</string>
+    <string name="toast_keepalive_failed">会话保活失败: %1$s</string>
+    <string name="waveform_waiting">等待音频信号…</string>
+    <string name="waveform_overlay_locked">匹配滤波包络 (0–1000 ms)  ● 已锁定  SNR %1$.1fx</string>
+    <string name="waveform_overlay_searching">匹配滤波包络 (0–1000 ms)  ○ 寻找脉冲  SNR %1$.1fx</string>
+    <string name="live_metrics_init">SNR --  |  输入电平 -- dBFS  |  脉冲相位 -- ms</string>
+    <string name="live_metrics_fmt">SNR %1$.1fx  |  输入电平 %2$.1f dBFS  |  脉冲相位 %3$.2f ms</string>
+    <string name="live_prompt_idle">请走到任意一台音箱面前（约 20–40 cm），点击下方「发声测量」</string>
+    <string name="live_prompt_switching">正在切换至「%1$s」单独发声…</string>
+    <string name="live_prompt_settling_start">「%1$s」已发声 · 等待稳定 %2$d 秒后开始采集…</string>
+    <string name="live_prompt_settling">「%1$s」等待声道稳定… 剩余 %2$d 秒</string>
+    <string name="live_prompt_capturing">正在采集「%1$s」: %2$d / %3$d 次</string>
+    <string name="live_prompt_low_snr">「%1$s」未检测到清晰脉冲 (SNR %2$.1fx)，请靠近音箱或调大音量 (%3$d/%4$d)</string>
+    <string name="live_prompt_done">✓ 「%1$s」采集完成！有效 %2$d/%3$d 次，抖动 ±%4$.2f ms。请走到下一台音箱。</string>
+    <string name="live_prompt_cancelled">已取消当前采集，可重新点击测量</string>
+    <string name="live_prompt_solo_failed">切换发声失败: %1$s</string>
+    <string name="live_prompt_audio_error">录音错误: %1$s</string>
+    <string name="speaker_status_measuring">正在发声并采集 (%1$d 次脉冲)…</string>
+    <string name="speaker_status_done">✓ 已测完 · 有效 %1$d/%2$d 次 · 抖动 ±%3$.2f ms · SNR %4$.0fx</string>
+    <string name="speaker_status_solo">当前单独发声中（可点击开始采集）</string>
+    <string name="speaker_status_pending">待测量 · 当前配置 %1$s</string>
+    <string name="btn_measure">发声测量</string>
+    <string name="btn_remeasure">重测</string>
+    <string name="btn_cancel">取消</string>
+    <string name="btn_review_ready">全部测完！查看延迟计算与写入方案 (%1$d/%2$d)</string>
+    <string name="btn_review_pending">请测完所有音箱后查看结果 (%1$d/%2$d)</string>
+
+    <!-- Review screen -->
+    <string name="review_title">校准方案预览</string>
+    <string name="review_subtitle">核对延迟差与目标参数后一键写入 Music Assistant</string>
+    <string name="review_summary_fmt">全屋音箱最大固有延迟差：%1$.1f ms\n手机/服务端晶振漂移自动补偿：%2$+.1f ppm</string>
+    <string name="review_sign_hint">正值代表让该音箱提前发声（补偿更慢的音箱）；最快音箱为 0 ms 基准。</string>
+    <string name="review_warnings_title">注意事项</string>
+    <string name="warn_clamped">%1$s 计算值 %2$d ms 超出范围，已限幅至 %3$d ms</string>
+    <string name="warn_high_jitter">%1$s 抖动较大 (±%2$.1f ms)，建议重测</string>
+    <string name="kind_sendspin">Sendspin static_delay (自动应用)</string>
+    <string name="kind_sync_adjust">协议 sync_adjust (%1$s)</string>
+    <string name="kind_manual">无法自动写入（需在设备端手动补偿）</string>
+    <string name="review_metrics_fmt">相对固有延迟: +%1$.1f ms  |  抖动: ±%2$.2f ms  |  有效样本: %3$d/%4$d  |  SNR: %5$.0fx</string>
+    <string name="review_diff_fmt">写入目标:  %1$s  →  %2$s</string>
+    <string name="btn_apply_all">一键写入 Music Assistant 并恢复音箱</string>
+    <string name="btn_back_measure">返回测量页面（可单独重测某个音箱）</string>
+    <string name="loading_applying">正在将校准结果写入 Music Assistant 并恢复所有音箱…</string>
+    <string name="toast_apply_success">校准结果已成功写入 Music Assistant！</string>
+    <string name="toast_apply_failed">写入失败: %1$s</string>
+    <string name="toast_unmeasured">「%1$s」尚未测量</string>
+    <string name="log_manual_item">⚠ %1$s: 需设备端手调 %2$s</string>
+    <string name="log_apply_error">写入过程中出错: %1$s</string>
+
+    <!-- Audio errors -->
+    <string name="err_audio_init">无法初始化 48 kHz 麦克风录音，请确认已授予录音权限</string>
+    <string name="err_audio_read">录音读取出错: code=%1$d</string>
+    <string name="err_audio_exception">音频采集异常: %1$s</string>
+</resources>

@@ -1,0 +1,12 @@
+MA Calibrator
+Copyright 2026 TobiasYin
+
+This project is an independent client application designed to interoperate with
+Music Assistant Server (https://github.com/music-assistant/server), which is
+licensed under the Apache License, Version 2.0.
+
+The chirp matched-filter template reproduces the public Sendspin calibration
+signal specification defined in Music Assistant (48 kHz, 1.000 s period, 60 ms
+Hann-windowed logarithmic sine sweep from 500 Hz to 8000 Hz) so that acoustic
+measurements taken by this app match Music Assistant's built-in calibration
+stream.

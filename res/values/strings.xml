@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MA Calibrator</string>
+    <string name="app_subtitle">Acoustic Speaker Sync Calibrator for Music Assistant</string>
+
+    <!-- Login screen -->
+    <string name="login_prompt">Sign in with your Music Assistant administrator account or Long-Lived Token</string>
+    <string name="login_server_url">Server URL</string>
+    <string name="login_server_hint">e.g. http://192.168.1.100:8095</string>
+    <string name="login_username">Admin Username</string>
+    <string name="login_username_hint">e.g. admin</string>
+    <string name="login_password">Password</string>
+    <string name="login_password_hint">Music Assistant password</string>
+    <string name="login_btn_password">Sign in with Username &amp; Password</string>
+    <string name="login_token_label">Or paste a Long-Lived Access Token</string>
+    <string name="login_token_hint">Generated in MA Settings → Profile</string>
+    <string name="login_btn_token">Connect with Token</string>
+    <string name="login_fill_creds">Please enter Server URL, username, and password</string>
+    <string name="login_fill_token">Please enter Server URL and token</string>
+    <string name="login_connecting">Connecting to Music Assistant…</string>
+    <string name="login_signing_in">Signing in and fetching speakers…</string>
+    <string name="login_failed">Sign-in failed: %1$s</string>
+    <string name="login_expired">Connection failed or session expired: %1$s</string>
+    <string name="login_signed_out">Signed out</string>
+    <string name="how_it_works_title">How It Works</string>
+    <string name="how_it_works_body">• Uses Music Assistant 2.11+ built-in Sendspin 1 Hz log-sweep chirp calibration stream — zero network command jitter.\n• Walk up to each speaker (20–40 cm away), tap Measure, and capture 20 chirps.\n• Automatically compensates phone/server crystal clock drift and writes back both native Sendspin (static_delay) and bridged AirPlay / Squeezelite (sync_adjust).</string>
+
+    <!-- Select screen -->
+    <string name="select_title">Select Speakers</string>
+    <string name="btn_refresh">Refresh</string>
+    <string name="btn_switch_account">Switch Account</string>
+    <string name="last_apply_title">Last Calibration Applied</string>
+    <string name="orphan_title">Active Calibration Session Found</string>
+    <string name="orphan_desc">%1$d speaker(s) are currently held by an unfinished calibration session. Stop it first to restore normal playback.</string>
+    <string name="orphan_stop_btn">Stop Session &amp; Restore Speakers</string>
+    <string name="orphan_stopping">Stopping session and restoring speakers…</string>
+    <string name="orphan_stopped">Session stopped and speakers restored</string>
+    <string name="orphan_stop_failed">Failed to stop session: %1$s</string>
+    <string name="online_speakers_title">Eligible Speakers (%1$d)</string>
+    <string name="online_speakers_hint">Select all speakers that play together in a sync group in the same run.</string>
+    <string name="no_speakers_found">No eligible Sendspin / AirPlay / Squeezelite speakers found. Make sure your speakers are online.</string>
+    <string name="delay_label_static">static_delay: %1$d ms</string>
+    <string name="delay_label_sync_adjust">sync_adjust: %1$s</string>
+    <string name="delay_label_manual">Reference only (manual device delay)</string>
+    <string name="badge_silent"> · ⚠ Muted / Vol 0 (turn up first)</string>
+    <string name="badge_busy"> · Playing</string>
+    <string name="toast_unmute_first">Please unmute or raise the volume of "%1$s" in Music Assistant first</string>
+    <string name="options_title">Measurement Settings</string>
+    <string name="chirps_per_speaker">Chirps per speaker:</string>
+    <string name="chirps_option">%1$d</string>
+    <string name="force_takeover_label">Take over busy speakers (restored automatically after session)</string>
+    <string name="btn_start_session">Start Calibration Session</string>
+    <string name="toast_select_two">Select at least 2 speakers to measure relative sync delay</string>
+    <string name="toast_need_mic">Microphone permission is required for acoustic calibration</string>
+    <string name="loading_refreshing">Refreshing speaker list…</string>
+    <string name="toast_refresh_failed">Refresh failed: %1$s</string>
+    <string name="loading_starting">Starting calibration session and locking 1 Hz chirp stream…</string>
+    <string name="toast_start_failed">Failed to start calibration session: %1$s</string>
+
+    <!-- Measure screen -->
+    <string name="measure_title">Measure Speakers</string>
+    <string name="session_locked_banner">Session active · Continuous 48 kHz capture</string>
+    <string name="btn_abort">Abort</string>
+    <string name="abort_dialog_title">Abort Calibration?</string>
+    <string name="abort_dialog_msg">This will stop the calibration chirp stream and restore all speakers\' original volume, mute state, and groups.</string>
+    <string name="abort_dialog_confirm">Abort &amp; Restore</string>
+    <string name="abort_dialog_cancel">Keep Measuring</string>
+    <string name="abort_done">Calibration aborted; speakers restored</string>
+    <string name="toast_keepalive_failed">Keep-alive failed: %1$s</string>
+    <string name="waveform_waiting">Waiting for audio signal…</string>
+    <string name="waveform_overlay_locked">Matched-Filter Envelope (0–1000 ms)  ● LOCKED  SNR %1$.1fx</string>
+    <string name="waveform_overlay_searching">Matched-Filter Envelope (0–1000 ms)  ○ SEARCHING  SNR %1$.1fx</string>
+    <string name="live_metrics_init">SNR --  |  Level -- dBFS  |  Phase -- ms</string>
+    <string name="live_metrics_fmt">SNR %1$.1fx  |  Level %2$.1f dBFS  |  Phase %3$.2f ms</string>
+    <string name="live_prompt_idle">Walk up to any speaker (20–40 cm away) and tap Measure below</string>
+    <string name="live_prompt_switching">Soloing "%1$s"…</string>
+    <string name="live_prompt_settling_start">"%1$s" active · Settling for %2$d s before capture…</string>
+    <string name="live_prompt_settling">"%1$s" settling… %2$d s left</string>
+    <string name="live_prompt_capturing">Measuring "%1$s": %2$d / %3$d chirps</string>
+    <string name="live_prompt_low_snr">"%1$s" weak chirp (SNR %2$.1fx) — move closer or raise volume (%3$d/%4$d)</string>
+    <string name="live_prompt_done">✓ "%1$s" done! Kept %2$d/%3$d · Jitter ±%4$.2f ms. Move to next speaker.</string>
+    <string name="live_prompt_cancelled">Measurement cancelled — tap Measure to retry</string>
+    <string name="live_prompt_solo_failed">Solo failed: %1$s</string>
+    <string name="live_prompt_audio_error">Audio capture error: %1$s</string>
+    <string name="speaker_status_measuring">Playing chirp &amp; capturing (%1$d chirps)…</string>
+    <string name="speaker_status_done">✓ Done · %1$d/%2$d valid · Jitter ±%3$.2f ms · SNR %4$.0fx</string>
+    <string name="speaker_status_solo">Currently soloed (tap Measure to start)</string>
+    <string name="speaker_status_pending">Pending · Current config %1$s</string>
+    <string name="btn_measure">Measure</string>
+    <string name="btn_remeasure">Re-measure</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_review_ready">Review &amp; Apply Delays (%1$d/%2$d)</string>
+    <string name="btn_review_pending">Measure all speakers to continue (%1$d/%2$d)</string>
+
+    <!-- Review screen -->
+    <string name="review_title">Calibration Plan</string>
+    <string name="review_subtitle">Review calculated delays before writing to Music Assistant</string>
+    <string name="review_summary_fmt">Max intrinsic delay spread: %1$.1f ms\nClock drift compensated: %2$+.1f ppm</string>
+    <string name="review_sign_hint">Positive values make a speaker play earlier (compensating slower hardware). Earliest speaker is anchored at 0 ms.</string>
+    <string name="review_warnings_title">Notes</string>
+    <string name="warn_clamped">%1$s computed %2$d ms (out of range; clamped to %3$d ms)</string>
+    <string name="warn_high_jitter">%1$s had high jitter (±%2$.1f ms) — consider re-measuring</string>
+    <string name="kind_sendspin">Sendspin static_delay (auto-applied)</string>
+    <string name="kind_sync_adjust">Protocol sync_adjust (%1$s)</string>
+    <string name="kind_manual">Cannot auto-write (adjust manually on device)</string>
+    <string name="review_metrics_fmt">Intrinsic delay: +%1$.1f ms  |  Jitter: ±%2$.2f ms  |  Kept: %3$d/%4$d  |  SNR: %5$.0fx</string>
+    <string name="review_diff_fmt">Write target:  %1$s  →  %2$s</string>
+    <string name="btn_apply_all">Apply to Music Assistant &amp; Restore Speakers</string>
+    <string name="btn_back_measure">Back to Measurements (Re-measure Any Speaker)</string>
+    <string name="loading_applying">Writing calibrated delays to Music Assistant and restoring speakers…</string>
+    <string name="toast_apply_success">Calibration saved to Music Assistant!</string>
+    <string name="toast_apply_failed">Apply failed: %1$s</string>
+    <string name="toast_unmeasured">"%1$s" has not been measured yet</string>
+    <string name="log_manual_item">⚠ %1$s: set manually on device (%2$s)</string>
+    <string name="log_apply_error">Error during apply: %1$s</string>
+
+    <!-- Audio errors -->
+    <string name="err_audio_init">Could not initialize 48 kHz AudioRecord — check microphone permission</string>
+    <string name="err_audio_read">AudioRecord read error: code=%1$d</string>
+    <string name="err_audio_exception">Audio capture exception: %1$s</string>
+</resources>
