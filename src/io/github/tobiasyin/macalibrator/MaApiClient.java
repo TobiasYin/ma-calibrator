@@ -55,7 +55,7 @@ public final class MaApiClient {
         public String provider = "";
         public String protocolBadge = "Sendspin";
         public DelayMath.DelayKind delayKind = DelayMath.DelayKind.FIXED_MANUAL;
-        public String syncAdjustKey = null;
+        public String configKey = null; // exact key for sync_adjust OR sendspin_static_delay
         public int currentDelayMs = 0;
 
         public EligiblePlayer(String playerId, String name, boolean busy, boolean adjustable, boolean silent) {
@@ -212,13 +212,14 @@ public final class MaApiClient {
             if (p.adjustable) {
                 p.delayKind = DelayMath.DelayKind.SENDSPIN_STATIC_DELAY;
                 p.currentDelayMs = staticVal;
-                p.syncAdjustKey = null;
+                p.configKey = (staticKey != null) ? staticKey : "sendspin_static_delay";
             } else if (syncKey != null) {
                 p.delayKind = DelayMath.DelayKind.SYNC_ADJUST;
-                p.syncAdjustKey = syncKey;
+                p.configKey = syncKey;
                 p.currentDelayMs = syncVal;
             } else {
                 p.delayKind = DelayMath.DelayKind.FIXED_MANUAL;
+                p.configKey = null;
                 p.currentDelayMs = 0;
             }
 

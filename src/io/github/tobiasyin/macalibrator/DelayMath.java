@@ -11,10 +11,18 @@ import java.util.Map;
  * Circular phase statistics, quartz crystal clock-drift compensation,
  * circular unwrapping, and unified Music Assistant delay solver.
  *
+ * Supports two calibration modes:
+ * 1. Full Group Mode (anchorPlayerId == null):
+ *    Aligns all measured speakers together from scratch.
+ * 2. Follow Anchor Mode (anchorPlayerId != null):
+ *    Keeps the selected anchor speaker's existing delay UNCHANGED and computes
+ *    exact target delays for the newly added / follower speaker(s) so their
+ *    effective acoustic arrival matches the anchor speaker.
+ *
  * Handles:
- * 1. Native Sendspin speakers (sendspin_static_delay in [0, 5000], zeroed by MA session)
- * 2. AirPlay & Squeezelite bridged speakers (sync_adjust in [-500, +500], NOT zeroed by session)
- * 3. Fixed / unwritable speakers (anchored as reference if present)
+ * - Native Sendspin speakers (sendspin_static_delay in [0, 5000], zeroed during MA session)
+ * - AirPlay & Squeezelite bridged speakers (sync_adjust in [-500, +500], active during session)
+ * - Fixed / unwritable speakers
  *
  * Sign convention verified across Music Assistant 2.11+ source:
  * - Positive static_delay AND positive sync_adjust BOTH make the speaker play EARLIER
@@ -77,16 +85,16 @@ public final class DelayMath {
         public final String playerId;
         public final String name;
         public final DelayKind delayKind;
-        public final String syncAdjustKey;
-        public final int currentConfigMs;
+        public final String configKey;    // exact config key for sync_adjust OR sendspin_static_delay
+        public final int currentConfigMs; // saved setting BEFORE session started
         public final List<ChirpSample> samples;
 
         public SpeakerInput(String playerId, String name, DelayKind delayKind,
-                            String syncAdjustKey, int currentConfigMs, List<ChirpSample> samples) {
+                            String configKey, int currentConfigMs, List<ChirpSample> samples) {
             this.playerId = playerId;
             this.name = name;
             this.delayKind = delayKind;
-            this.syncAdjustKey = syncAdjustKey;
+            this.configKey = configKey;
             this.currentConfigMs = currentConfigMs;
             this.samples = samples;
         }
@@ -96,7 +104,8 @@ public final class DelayMath {
         public final String playerId;
         public final String name;
         public final DelayKind delayKind;
-        public final String syncAdjustKey;
+        public final String configKey;
+        public final boolean isAnchor;
         public final int previousConfigMs;
         public final int rawTargetConfigMs;
         public final int targetConfigMs;
@@ -107,18 +116,20 @@ public final class DelayMath {
         public final int keptCount;
         public final int totalCount;
         public final boolean clamped;
+        public final boolean sendspinNegativeBlocked;
         public final boolean highJitter;
 
         public SpeakerSolution(String playerId, String name, DelayKind delayKind,
-                               String syncAdjustKey, int previousConfigMs,
+                               String configKey, boolean isAnchor, int previousConfigMs,
                                int rawTargetConfigMs, int targetConfigMs,
                                double relativeArrivalMs, double intrinsicLatencyMs,
                                double stdDevMs, double medianSnr, int keptCount, int totalCount,
-                               boolean clamped, boolean highJitter) {
+                               boolean clamped, boolean sendspinNegativeBlocked, boolean highJitter) {
             this.playerId = playerId;
             this.name = name;
             this.delayKind = delayKind;
-            this.syncAdjustKey = syncAdjustKey;
+            this.configKey = configKey;
+            this.isAnchor = isAnchor;
             this.previousConfigMs = previousConfigMs;
             this.rawTargetConfigMs = rawTargetConfigMs;
             this.targetConfigMs = targetConfigMs;
@@ -129,20 +140,30 @@ public final class DelayMath {
             this.keptCount = keptCount;
             this.totalCount = totalCount;
             this.clamped = clamped;
+            this.sendspinNegativeBlocked = sendspinNegativeBlocked;
             this.highJitter = highJitter;
         }
     }
 
     public static final class CalibrationSolution {
+        public final String anchorPlayerId; // null for Full Group Mode
+        public final String anchorName;     // null for Full Group Mode
         public final double estimatedClockDriftPpm;
         public final double spreadMs;
         public final List<SpeakerSolution> speakers;
 
-        public CalibrationSolution(double estimatedClockDriftPpm, double spreadMs,
+        public CalibrationSolution(String anchorPlayerId, String anchorName,
+                                   double estimatedClockDriftPpm, double spreadMs,
                                    List<SpeakerSolution> speakers) {
+            this.anchorPlayerId = anchorPlayerId;
+            this.anchorName = anchorName;
             this.estimatedClockDriftPpm = estimatedClockDriftPpm;
             this.spreadMs = spreadMs;
             this.speakers = speakers;
+        }
+
+        public boolean isFollowAnchorMode() {
+            return anchorPlayerId != null && !anchorPlayerId.isEmpty();
         }
     }
 
@@ -328,17 +349,33 @@ public final class DelayMath {
         return unwrapped;
     }
 
+    /** Full-group calibration (no locked anchor). */
     public static CalibrationSolution solve(List<SpeakerInput> inputs) {
+        return solve(inputs, null);
+    }
+
+    /**
+     * Solves calibration delays.
+     *
+     * @param inputs         measured speakers
+     * @param anchorPlayerId optional playerId to keep UNCHANGED as reference (Follow-Anchor mode),
+     *                       or null for Full-Group mode.
+     */
+    public static CalibrationSolution solve(List<SpeakerInput> inputs, String anchorPlayerId) {
         if (inputs == null || inputs.isEmpty()) {
-            return new CalibrationSolution(0, 0, Collections.emptyList());
+            return new CalibrationSolution(null, null, 0, 0, Collections.emptyList());
         }
         int n = inputs.size();
         double driftMsPerSec = estimateSharedClockDriftMsPerSec(inputs);
         SpeakerStats[] stats = new SpeakerStats[n];
         double[] phases = new double[n];
+        int anchorIdx = -1;
         for (int i = 0; i < n; i++) {
             stats[i] = computeSpeakerStats(inputs.get(i).samples, driftMsPerSec);
             phases[i] = stats[i].meanPhaseMs;
+            if (anchorPlayerId != null && anchorPlayerId.equals(inputs.get(i).playerId)) {
+                anchorIdx = i;
+            }
         }
 
         double[] relMeasured = unwrapCircularPhases(phases);
@@ -357,6 +394,8 @@ public final class DelayMath {
 
         for (int i = 0; i < n; i++) {
             SpeakerInput in = inputs.get(i);
+            // Only SYNC_ADJUST remains active during the MA calibration session;
+            // SENDSPIN_STATIC_DELAY was zeroed by start_session.
             int activeDelay = (in.delayKind == DelayKind.SYNC_ADJUST) ? in.currentConfigMs : 0;
             uncomp[i] = relMeasured[i] + activeDelay;
             if (uncomp[i] < minUncomp) minUncomp = uncomp[i];
@@ -380,7 +419,22 @@ public final class DelayMath {
         }
 
         double anchorR;
-        if (hasFixed) {
+        String resolvedAnchorId = null;
+        String resolvedAnchorName = null;
+
+        if (anchorIdx >= 0) {
+            // Follow-Anchor mode:
+            // Anchor's effective playback arrival is (uncomp[A] - D_A).
+            // Setting anchorR = uncomp[A] - D_A ensures every follower N satisfies:
+            //   uncomp[N] - target[N] == uncomp[A] - D_A
+            //   => target[N] = round(uncomp[N] - anchorR) = round(D_A + uncomp[N] - uncomp[A])
+            // while target[A] stays identically D_A (untouched).
+            SpeakerInput anchorIn = inputs.get(anchorIdx);
+            int anchorSavedDelay = (anchorIn.delayKind == DelayKind.FIXED_MANUAL) ? 0 : anchorIn.currentConfigMs;
+            anchorR = uncomp[anchorIdx] - anchorSavedDelay;
+            resolvedAnchorId = anchorIn.playerId;
+            resolvedAnchorName = anchorIn.name;
+        } else if (hasFixed) {
             anchorR = sumFixedUncomp / fixedCount;
             if (hasSendspin && anchorR > minSendspinUncomp) {
                 anchorR = minSendspinUncomp;
@@ -405,22 +459,41 @@ public final class DelayMath {
         List<SpeakerSolution> solutions = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             SpeakerInput in = inputs.get(i);
-            int rawTarget = (int) Math.round(uncomp[i] - anchorR);
-            int target = rawTarget;
+            boolean isAnchor = (i == anchorIdx);
+            int rawTarget;
+            int target;
             boolean clamped = false;
-            if (in.delayKind == DelayKind.SENDSPIN_STATIC_DELAY) {
-                if (target < MIN_STATIC_DELAY) { target = MIN_STATIC_DELAY; clamped = true; }
-                if (target > MAX_STATIC_DELAY) { target = MAX_STATIC_DELAY; clamped = true; }
-            } else if (in.delayKind == DelayKind.SYNC_ADJUST) {
-                if (target < MIN_SYNC_ADJUST) { target = MIN_SYNC_ADJUST; clamped = true; }
-                if (target > MAX_SYNC_ADJUST) { target = MAX_SYNC_ADJUST; clamped = true; }
+            boolean sendspinNegBlocked = false;
+
+            if (isAnchor) {
+                rawTarget = in.currentConfigMs;
+                target = in.currentConfigMs;
+            } else {
+                rawTarget = (int) Math.round(uncomp[i] - anchorR);
+                target = rawTarget;
+                if (in.delayKind == DelayKind.SENDSPIN_STATIC_DELAY) {
+                    if (target < MIN_STATIC_DELAY) {
+                        target = MIN_STATIC_DELAY;
+                        clamped = true;
+                        sendspinNegBlocked = (anchorIdx >= 0);
+                    }
+                    if (target > MAX_STATIC_DELAY) {
+                        target = MAX_STATIC_DELAY;
+                        clamped = true;
+                    }
+                } else if (in.delayKind == DelayKind.SYNC_ADJUST) {
+                    if (target < MIN_SYNC_ADJUST) { target = MIN_SYNC_ADJUST; clamped = true; }
+                    if (target > MAX_SYNC_ADJUST) { target = MAX_SYNC_ADJUST; clamped = true; }
+                }
             }
+
             boolean highJitter = stats[i].stdDevMs > HIGH_JITTER_THRESHOLD_MS;
             solutions.add(new SpeakerSolution(
                     in.playerId,
                     in.name,
                     in.delayKind,
-                    in.syncAdjustKey,
+                    in.configKey,
+                    isAnchor,
                     in.currentConfigMs,
                     rawTarget,
                     target,
@@ -431,11 +504,14 @@ public final class DelayMath {
                     stats[i].keptCount,
                     stats[i].totalCount,
                     clamped,
+                    sendspinNegBlocked,
                     highJitter
             ));
         }
 
         return new CalibrationSolution(
+                resolvedAnchorId,
+                resolvedAnchorName,
                 driftMsPerSec * 1000.0,
                 maxUncomp - minUncomp,
                 solutions

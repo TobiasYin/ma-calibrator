@@ -17,6 +17,9 @@ If you synchronize multi-room audio across different speaker ecosystems — such
 
 - **Zero Server Modifications**: Talks exclusively to stock Music Assistant `2.11+` HTTP APIs (`/auth/login`, `sendspin/calibration/*`, and `config/players/*`). No Home Assistant dependency, no custom plugins, no companion PC script.
 - **Immune to Network & Command Jitter**: Uses Music Assistant's single uninterrupted **1.000 s periodic 500–8000 Hz Hann-windowed log-sweep chirp** broadcast simultaneously over a hidden Sendspin virtual anchor. Switching speakers only toggles mute/volume — the audio clock never restarts.
+- **Two Calibration Modes**:
+  - **Full Group Mode**: Calibrates an entire set of speakers together from scratch.
+  - **Follow Anchor Mode (Incremental)**: Already calibrated your group and just added a new speaker? Select only the **closest existing calibrated speaker** as `★ Anchor` (kept untouched) plus the new speaker(s). Only the new speaker(s) are updated to match the anchor's effective timing!
 - **Automatic Cross-Protocol Write-Back**:
   - **Native Sendspin** speakers (`adjustable: true`): applies `sendspin_static_delay` (`0 .. 5000 ms`) via `sendspin/calibration/apply_measurements`.
   - **Bridged AirPlay & Squeezelite** speakers: Music Assistant's built-in calibration reports these as `manual` because their delay lives on the underlying protocol rather than the Sendspin bridge. MA Calibrator automatically discovers each speaker's exact `sync_adjust` key (`sync_adjust` or `<protocol_id>||protocol||sync_adjust`, `-500 .. +500 ms`), applies it after `stop_session`, and reads it back to verify!
@@ -100,8 +103,9 @@ cd ma-calibrator
 
 1. **Sign In**:
    Enter your Music Assistant URL (e.g., `http://192.168.1.100:8095` or `https://music.example.com`) and sign in with an **administrator** account (required by Music Assistant's `config.players.write` scope), or paste a Long-Lived Access Token generated in Music Assistant **Settings → Profile**.
-2. **Select Speakers**:
-   Check **all speakers that you intend to group together** in the same calibration run.
+2. **Select Mode & Speakers**:
+   - **Full Group**: Check all speakers that play together in a sync group in one run.
+   - **Follow Anchor**: Adding a new speaker to an already calibrated group? Tap **Follow Anchor**, tap **Clear**, check just **1 nearby already-calibrated speaker** (mark it `★ Anchor`) + your **new speaker(s)**. The anchor's saved delay will NOT be modified!
    - Ensure every selected speaker is unmuted and at a comfortable listening volume.
    - Choose chirps per speaker (**20** recommended; takes ~23 seconds per speaker including the 3-second settling window).
    - Tap **Start Calibration Session**. All selected speakers are muted and locked onto the 1 Hz calibration stream.
@@ -119,8 +123,8 @@ cd ma-calibrator
 
 ## Troubleshooting & FAQ
 
-- **Why must all grouped speakers be calibrated in one run?**
-  Acoustic arrival phases are relative to the session's continuous chirp stream. Calibrating a new speaker later requires including it in a run with the other speakers it plays alongside so they share one common baseline.
+- **Adding a new speaker without re-calibrating the whole house:**
+  Use **Follow Anchor** mode! Pick just 1 nearby speaker that is already calibrated as `★ Anchor` and your new speaker(s). The solver accounts for whether the anchor is Sendspin (zeroed during the session) or AirPlay/Squeezelite (active during the session), keeps the anchor's delay untouched, and writes only the new speaker(s) to match the anchor's effective arrival time. *(Note: if the new speaker is a native Sendspin speaker that is inherently faster than the existing group's baseline, Sendspin `static_delay` cannot go negative — the app will warn you and offer a 1-tap switch to Full Group calibration.)*
 - **A speaker is greyed out as "Muted / Vol 0":**
   Music Assistant refuses to start a calibration session with a silent speaker because it cannot verify the speaker would be audible when soloed. Unmute it and raise its volume in Music Assistant, then tap **Refresh**.
 - **Low SNR / "Searching" instead of "Locked":**
