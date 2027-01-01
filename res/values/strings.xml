@@ -111,7 +111,11 @@
     <string name="review_sign_hint_anchor">Only new speaker(s) will be written so their sound matches %1$s. The anchor speaker is NOT modified.</string>
     <string name="review_warnings_title">Notes</string>
     <string name="warn_clamped">%1$s computed %2$d ms (out of range; clamped to %3$d ms)</string>
-    <string name="warn_sendspin_negative">%1$s is faster than anchor %2$s (needs %3$d ms, but Sendspin static_delay cannot be negative). Switch to Full Group calibration so %1$s becomes the 0 ms baseline.</string>
+    <string name="warn_sendspin_negative">%1$s is faster than anchor %2$s (needs %3$d ms, but Sendspin static_delay cannot be negative). Switch to Full Group calibration so %1$s becomes the 0 ms baseline, or tap +1000 ms if it is actually a slow (&gt;500 ms) speaker.</string>
+    <string name="warn_auto_unwrapped">%1$s wrapped past the 500 ms half-period; auto-unwrapped %2$+d ms → %3$s. Use ±1000 ms below if needed.</string>
+    <string name="period_shift_label">1s period unwrap (%1$s):</string>
+    <string name="btn_period_minus">-1000 ms</string>
+    <string name="btn_period_plus">+1000 ms</string>
     <string name="warn_high_jitter">%1$s had high jitter (±%2$.1f ms) — consider re-measuring</string>
     <string name="kind_sendspin">Sendspin static_delay (auto-applied)</string>
     <string name="kind_sync_adjust">Protocol sync_adjust (%1$s)</string>

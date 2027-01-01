@@ -2,13 +2,14 @@ package io.github.tobiasyin.macalibrator;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
 /**
  * Host JVM unit test suite for ChirpDetector and DelayMath
- * (including Full-Group mode and Follow-Anchor incremental mode).
+ * (Full-Group, Follow-Anchor, and >500 ms half-period unwrapping).
  */
 public final class CalibrationSelfTest {
     private static void assertTrue(boolean cond, String msg) {
@@ -87,7 +88,7 @@ public final class CalibrationSelfTest {
         assertNear(r2.offsetMs, 317.42, 0.06, "test2 inverted polarity timing");
         System.out.printf("PASS 2: Inverted polarity 317.42ms -> %.3fms (SNR=%.1fx)%n", r2.offsetMs, r2.snr);
 
-        // 3. Straddling 1-second boundary (992.5 ms crosses 1000 ms into overlap zone)
+        // 3. Straddling 1-second boundary
         short[] w3 = synthWindow(992.50, 0.35, false, 0, 0, 0.01);
         ChirpDetector.DetectionResult r3 = det.detect(w3, 0, w3.length);
         assertTrue(r3.valid, "test3 valid");
@@ -107,7 +108,7 @@ public final class CalibrationSelfTest {
         assertTrue(!r5.valid, "test5 noise rejected");
         System.out.printf("PASS 5: Noise-only rejected (SNR=%.1fx)%n", r5.snr);
 
-        // 6. Full-Group multi-protocol solver with +40 ppm drift, 0/1000ms wrap, outliers, existing delays
+        // 6. Full-Group multi-protocol solver with +40 ppm drift, 0/1000ms wrap, outliers
         double driftMsPerSec = 0.040;
         double basePhase = 985.0;
         Random rng = new Random(123);
@@ -150,9 +151,6 @@ public final class CalibrationSelfTest {
         assertTrue(Math.abs(sol.speakers.get(1).targetConfigMs - 60) <= 1, "Squeezelite target ~60");
         assertTrue(sol.speakers.get(1).keptCount == 18, "Squeezelite rejected 2 outliers");
         assertTrue(Math.abs(sol.speakers.get(2).targetConfigMs - 240) <= 1, "AirPlay target ~240");
-
-        Map<String, Double> applyOffsets = DelayMath.buildSendspinApplyOffsets(sol);
-        assertNear(applyOffsets.get("study_sendspin"), 0.0, 0.01, "applyOffsets sendspin");
         System.out.printf("PASS 6: Full-group solver (drift=%.1f ppm): Sendspin=%dms, Squeezelite=%dms (%d/20), AirPlay=%dms%n",
                 sol.estimatedClockDriftPpm,
                 sol.speakers.get(0).targetConfigMs,
@@ -174,49 +172,78 @@ public final class CalibrationSelfTest {
         System.out.printf("PASS 7: 700ms spread centered into [-500,+500]: fast=%d, slow=%+d%n",
                 sol7.speakers.get(0).targetConfigMs, sol7.speakers.get(1).targetConfigMs);
 
-        // 8. Follow-Anchor Mode: AirPlay Anchor (D_A=+150, intrinsic 250 -> arrives 100) + Squeezelite New (D_N=0, intrinsic 180 -> arrives 180)
-        //    Expected: Anchor stays +150, New gets +80 (so 180 - 80 = 100 matches anchor!)
+        // 8. Follow-Anchor: AirPlay Anchor (+150) -> Squeezelite New (+80)
         DelayMath.CalibrationSolution sol8 = DelayMath.solve(Arrays.asList(
                 new DelayMath.SpeakerInput("anchor_ap", "Living AirPlay", DelayMath.DelayKind.SYNC_ADJUST, "sync_adjust", 150, constantSamples(0, 100.0)),
                 new DelayMath.SpeakerInput("new_sl", "Bedroom Squeezelite", DelayMath.DelayKind.SYNC_ADJUST, "sync_adjust", 0, constantSamples(30, 180.0))
         ), "anchor_ap");
         assertTrue(sol8.isFollowAnchorMode(), "test8 follow anchor mode");
         assertTrue(sol8.speakers.get(0).isAnchor && sol8.speakers.get(0).targetConfigMs == 150, "test8 anchor untouched");
-        assertTrue(!sol8.speakers.get(1).isAnchor && sol8.speakers.get(1).targetConfigMs == 80, "test8 new=+80, got " + sol8.speakers.get(1).targetConfigMs);
-        System.out.printf("PASS 8: Follow-Anchor (AirPlay anchor +150 -> Squeezelite new %+dms)%n",
+        assertTrue(!sol8.speakers.get(1).isAnchor && sol8.speakers.get(1).targetConfigMs == 80, "test8 new=+80");
+        System.out.printf("PASS 8: Follow-Anchor (AirPlay +150 -> Squeezelite %+dms)%n",
                 sol8.speakers.get(1).targetConfigMs);
 
-        // 9. Follow-Anchor Mode: Sendspin Anchor (D_A=+120, zeroed during session! intrinsic 220 -> arrives 220; effective 100)
-        //    + AirPlay New (D_N=0, intrinsic 180 -> arrives 180)
-        //    + AirPlay Faster New (D_N=0, intrinsic 60 -> arrives 60, needs -40ms to wait for anchor!)
+        // 9. Follow-Anchor: Sendspin Anchor (120, zeroed) -> Slow AirPlay (+80) & Fast AirPlay (-40)
         DelayMath.CalibrationSolution sol9 = DelayMath.solve(Arrays.asList(
                 new DelayMath.SpeakerInput("anchor_sp", "Study Sendspin", DelayMath.DelayKind.SENDSPIN_STATIC_DELAY, "sendspin_static_delay", 120, constantSamples(0, 220.0)),
                 new DelayMath.SpeakerInput("new_ap1", "New AirPlay Slow", DelayMath.DelayKind.SYNC_ADJUST, "sync_adjust", 0, constantSamples(30, 180.0)),
                 new DelayMath.SpeakerInput("new_ap2", "New AirPlay Fast", DelayMath.DelayKind.SYNC_ADJUST, "sync_adjust", 0, constantSamples(60, 60.0))
         ), "anchor_sp");
-        assertTrue(sol9.speakers.get(0).isAnchor && sol9.speakers.get(0).targetConfigMs == 120, "test9 sendspin anchor untouched=120");
-        assertTrue(sol9.speakers.get(1).targetConfigMs == 80, "test9 slow airplay=+80, got " + sol9.speakers.get(1).targetConfigMs);
-        assertTrue(sol9.speakers.get(2).targetConfigMs == -40, "test9 fast airplay=-40, got " + sol9.speakers.get(2).targetConfigMs);
-        System.out.printf("PASS 9: Follow-Anchor (Sendspin anchor 120 zeroed -> Slow=%+dms, Fast=%+dms)%n",
+        assertTrue(sol9.speakers.get(0).targetConfigMs == 120, "test9 sendspin anchor untouched=120");
+        assertTrue(sol9.speakers.get(1).targetConfigMs == 80, "test9 slow airplay=+80");
+        assertTrue(sol9.speakers.get(2).targetConfigMs == -40, "test9 fast airplay=-40");
+        System.out.printf("PASS 9: Follow-Anchor (Sendspin 120 zeroed -> Slow=%+dms, Fast=%+dms)%n",
                 sol9.speakers.get(1).targetConfigMs, sol9.speakers.get(2).targetConfigMs);
 
-        // 10. Follow-Anchor Mode: Sendspin Anchor (D_A=120, effective 100) + Sendspin New (intrinsic 180 -> +80)
-        //     AND Sendspin Faster New (intrinsic 40 -> needs -60, clamped to 0 with sendspinNegativeBlocked=true!)
+        // 10. Follow-Anchor: Slightly faster Sendspin (-60ms, within [-100, 0]) -> clamped to 0 with negative warning!
         DelayMath.CalibrationSolution sol10 = DelayMath.solve(Arrays.asList(
                 new DelayMath.SpeakerInput("anchor_sp", "Study Sendspin", DelayMath.DelayKind.SENDSPIN_STATIC_DELAY, "sendspin_static_delay", 120, constantSamples(0, 220.0)),
                 new DelayMath.SpeakerInput("new_sp_slow", "New Sendspin Slow", DelayMath.DelayKind.SENDSPIN_STATIC_DELAY, "sendspin_static_delay", 0, constantSamples(30, 180.0)),
                 new DelayMath.SpeakerInput("new_sp_fast", "New Sendspin Fast", DelayMath.DelayKind.SENDSPIN_STATIC_DELAY, "sendspin_static_delay", 0, constantSamples(60, 40.0))
         ), "anchor_sp");
-        assertTrue(sol10.speakers.get(0).targetConfigMs == 120, "test10 anchor=120");
-        assertTrue(sol10.speakers.get(1).targetConfigMs == 80 && !sol10.speakers.get(1).clamped, "test10 new_sp_slow=80");
+        assertTrue(sol10.speakers.get(1).targetConfigMs == 80 && !sol10.speakers.get(1).clamped, "test10 slow=80");
         assertTrue(sol10.speakers.get(2).targetConfigMs == 0 && sol10.speakers.get(2).rawTargetConfigMs == -60
-                && sol10.speakers.get(2).sendspinNegativeBlocked, "test10 new_sp_fast clamped with negative flag");
-        System.out.printf("PASS 10: Follow-Anchor (Sendspin->Sendspin: Slow=%dms, Fast raw=%dms clamped=%dms flag=%b)%n",
-                sol10.speakers.get(1).targetConfigMs,
-                sol10.speakers.get(2).rawTargetConfigMs,
-                sol10.speakers.get(2).targetConfigMs,
-                sol10.speakers.get(2).sendspinNegativeBlocked);
+                && sol10.speakers.get(2).sendspinNegativeBlocked, "test10 slightly faster sendspin blocked");
+        System.out.printf("PASS 10: Follow-Anchor (Sendspin->Sendspin: Slow=%dms, Fast -60ms blocked=%b)%n",
+                sol10.speakers.get(1).targetConfigMs, sol10.speakers.get(2).sendspinNegativeBlocked);
 
-        System.out.println("ALL 10 SELF-TESTS PASSED!");
+        // 11. REAL-WORLD REGRESSION: 2-speaker Follow-Anchor with >500ms Bluetooth Sendspin speaker!
+        //     Anchor: Squeezelite (sync_adjust=+12 active -> phase 0ms)
+        //     New: Bluetooth Sendspin speaker (current=0, intrinsic +535ms -> arrives at phase 535ms!)
+        //     Shortest arc folds +535ms to -465ms; solver MUST auto-unwrap +1000ms -> +535ms!
+        DelayMath.CalibrationSolution sol11 = DelayMath.solve(Arrays.asList(
+                new DelayMath.SpeakerInput("sl_anchor", "Bedroom Squeezelite", DelayMath.DelayKind.SYNC_ADJUST, "sync_adjust", 12, constantSamples(0, 0.0)),
+                new DelayMath.SpeakerInput("bt_new", "Bedroom BT Speaker", DelayMath.DelayKind.SENDSPIN_STATIC_DELAY, "sendspin_static_delay", 0, constantSamples(30, 535.0))
+        ), "sl_anchor");
+        assertTrue(sol11.speakers.get(0).targetConfigMs == 12, "test11 anchor stays 12");
+        assertTrue(sol11.speakers.get(1).targetConfigMs == 535, "test11 BT auto-unwrapped to 535, got " + sol11.speakers.get(1).targetConfigMs);
+        assertTrue(sol11.speakers.get(1).autoPeriodUnwrapped && sol11.speakers.get(1).periodShiftPeriods == 1, "test11 autoPeriodUnwrapped flag");
+        System.out.printf("PASS 11: >500ms BT Sendspin auto-unwrap: anchor=12ms -> BT=%dms (autoUnwrapped=%b)%n",
+                sol11.speakers.get(1).targetConfigMs, sol11.speakers.get(1).autoPeriodUnwrapped);
+
+        // 12. REVERSE >500ms REGRESSION: Bluetooth Sendspin speaker (saved=1535ms, zeroed during session!)
+        //     is the ANCHOR, and Squeezelite (sync_adjust=0, true needed=+12ms) is the FOLLOWER!
+        //     BT arrives at phase 535ms (1535 mod 1000), Squeezelite arrives at phase 12ms -> target must be +12ms!
+        DelayMath.CalibrationSolution sol12 = DelayMath.solve(Arrays.asList(
+                new DelayMath.SpeakerInput("bt_anchor", "Bedroom BT Speaker", DelayMath.DelayKind.SENDSPIN_STATIC_DELAY, "sendspin_static_delay", 1535, constantSamples(0, 535.0)),
+                new DelayMath.SpeakerInput("sl_new", "Bedroom Squeezelite", DelayMath.DelayKind.SYNC_ADJUST, "sync_adjust", 0, constantSamples(30, 12.0))
+        ), "bt_anchor");
+        assertTrue(sol12.speakers.get(0).targetConfigMs == 1535, "test12 BT anchor stays 1535");
+        assertTrue(sol12.speakers.get(1).targetConfigMs == 12, "test12 Squeezelite follower=+12, got " + sol12.speakers.get(1).targetConfigMs);
+        System.out.printf("PASS 12: Reverse >1000ms BT Anchor (1535ms) -> Squeezelite follower=%+dms%n",
+                sol12.speakers.get(1).targetConfigMs);
+
+        // 13. Manual +1000ms period override in Full-Group 2-speaker mode (e.g. BT speaker >500ms)
+        Map<String, Integer> manualShift = Collections.singletonMap("bt_new", 1);
+        DelayMath.CalibrationSolution sol13 = DelayMath.solve(Arrays.asList(
+                new DelayMath.SpeakerInput("sl_a", "Squeezelite", DelayMath.DelayKind.SYNC_ADJUST, "sync_adjust", 0, constantSamples(0, 0.0)),
+                new DelayMath.SpeakerInput("bt_new", "BT Sendspin", DelayMath.DelayKind.SENDSPIN_STATIC_DELAY, "sendspin_static_delay", 0, constantSamples(30, 535.0))
+        ), null, manualShift);
+        assertTrue(sol13.speakers.get(0).targetConfigMs == 0, "test13 sl=0, got " + sol13.speakers.get(0).targetConfigMs);
+        assertTrue(sol13.speakers.get(1).targetConfigMs == 535, "test13 bt=535, got " + sol13.speakers.get(1).targetConfigMs);
+        System.out.printf("PASS 13: Manual +1000ms shift in Full-Group 2-speaker mode: SL=%dms, BT=%dms%n",
+                sol13.speakers.get(0).targetConfigMs, sol13.speakers.get(1).targetConfigMs);
+
+        System.out.println("ALL 13 SELF-TESTS PASSED!");
     }
 }

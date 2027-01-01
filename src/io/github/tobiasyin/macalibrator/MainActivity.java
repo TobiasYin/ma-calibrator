@@ -97,6 +97,7 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
 
     private final List<MaApiClient.EligiblePlayer> sessionPlayers = new ArrayList<>();
     private final Map<String, List<DelayMath.ChirpSample>> measurements = new LinkedHashMap<>();
+    private final Map<String, Integer> manualPeriodShifts = new LinkedHashMap<>();
     private String soloedPlayerId = null;
     private boolean sessionActive = false;
     private boolean busyRequest = false;
@@ -660,6 +661,7 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
     private void startCalibrationSession() {
         sessionPlayers.clear();
         measurements.clear();
+        manualPeriodShifts.clear();
         soloedPlayerId = null;
         lastApplyLog = null;
         List<String> ids = new ArrayList<>();
@@ -983,7 +985,7 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
             ));
         }
         String activeAnchor = (followAnchorMode ? anchorPlayerId : null);
-        currentSolution = DelayMath.solve(inputs, activeAnchor);
+        currentSolution = DelayMath.solve(inputs, activeAnchor, manualPeriodShifts);
         currentScreen = Screen.REVIEW;
         renderReviewScreen();
     }
@@ -999,6 +1001,7 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
                 .setItems(labels, (d, which) -> {
                     followAnchorMode = true;
                     anchorPlayerId = sessionPlayers.get(which).playerId;
+                    manualPeriodShifts.clear();
                     openReviewScreen();
                 })
                 .show();
@@ -1043,6 +1046,7 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
             Button btnToFull = makeSmallButton(getString(R.string.btn_switch_to_full), C_CARD);
             btnToFull.setOnClickListener(v -> {
                 followAnchorMode = false;
+                manualPeriodShifts.clear();
                 openReviewScreen();
             });
             switchRow.addView(btnChange, weightParams(1, dp(6)));
@@ -1057,6 +1061,11 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
 
         StringBuilder warnings = new StringBuilder();
         for (DelayMath.SpeakerSolution s : currentSolution.speakers) {
+            if (s.autoPeriodUnwrapped) {
+                if (warnings.length() > 0) warnings.append("\n");
+                warnings.append(getString(R.string.warn_auto_unwrapped,
+                        s.name, s.periodShiftPeriods * 1000, formatSignedMs(s.targetConfigMs)));
+            }
             if (s.sendspinNegativeBlocked) {
                 if (warnings.length() > 0) warnings.append("\n");
                 warnings.append(getString(R.string.warn_sendspin_negative,
@@ -1111,6 +1120,35 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
                 int diffColor = (s.delayKind == DelayMath.DelayKind.FIXED_MANUAL || s.sendspinNegativeBlocked)
                         ? C_WARN : C_SUCCESS;
                 c.addView(makeText(diffText, 15, diffColor, true), marginTop(dp(6)));
+
+                // Optional +/-1000 ms period-unwrap controls for >500 ms speakers (e.g. Bluetooth)
+                if (s.delayKind == DelayMath.DelayKind.SENDSPIN_STATIC_DELAY || !isAnchorMode) {
+                    LinearLayout periodRow = new LinearLayout(this);
+                    periodRow.setOrientation(LinearLayout.HORIZONTAL);
+                    periodRow.setGravity(Gravity.CENTER_VERTICAL);
+                    String shiftText = formatSignedMs(s.periodShiftPeriods * 1000);
+                    periodRow.addView(makeText(getString(R.string.period_shift_label, shiftText),
+                            11.5f, C_MUTED, false), weightParams(1, dp(6)));
+
+                    Button btnMinus = makeMiniButton(getString(R.string.btn_period_minus), C_INPUT_BG, C_TEXT, C_BORDER);
+                    btnMinus.setOnClickListener(v -> {
+                        int cur = manualPeriodShifts.containsKey(s.playerId) ? manualPeriodShifts.get(s.playerId) : 0;
+                        manualPeriodShifts.put(s.playerId, cur - 1);
+                        openReviewScreen();
+                    });
+                    Button btnPlus = makeMiniButton(getString(R.string.btn_period_plus), C_INPUT_BG, C_TEXT, C_BORDER);
+                    btnPlus.setOnClickListener(v -> {
+                        int cur = manualPeriodShifts.containsKey(s.playerId) ? manualPeriodShifts.get(s.playerId) : 0;
+                        manualPeriodShifts.put(s.playerId, cur + 1);
+                        openReviewScreen();
+                    });
+                    LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    mlp.leftMargin = dp(6);
+                    periodRow.addView(btnMinus, mlp);
+                    periodRow.addView(btnPlus, mlp);
+                    c.addView(periodRow, marginTop(dp(8)));
+                }
             }
             rootContainer.addView(c, marginTop(dp(10)));
         }

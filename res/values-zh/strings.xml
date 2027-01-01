@@ -111,7 +111,11 @@
     <string name="review_sign_hint_anchor">仅写入新音箱的延迟使其与「%1$s」完全同步，基准音箱配置不会被修改。</string>
     <string name="review_warnings_title">注意事项</string>
     <string name="warn_clamped">%1$s 计算值 %2$d ms 超出范围，已限幅至 %3$d ms</string>
-    <string name="warn_sendspin_negative">「%1$s」比基准音箱「%2$s」更快（需要 %3$d ms，但 Sendspin static_delay 不能为负数），请改用全组校准让「%1$s」作为 0 ms 基准。</string>
+    <string name="warn_sendspin_negative">「%1$s」比基准音箱「%2$s」更快（需要 %3$d ms，但 Sendspin static_delay 不能为负数），可切换为全组校准；如果该音箱实际延迟超过 500 ms，可点击下方 +1000 ms 解缠。</string>
+    <string name="warn_auto_unwrapped">「%1$s」相位跨过 500 ms 半周期折叠，已自动解缠 %2$+d ms → %3$s（蓝牙/高延迟音箱常见）。如有误可用下方 ±1000 ms 切换。</string>
+    <string name="period_shift_label">1秒周期解缠 (%1$s):</string>
+    <string name="btn_period_minus">-1000 ms</string>
+    <string name="btn_period_plus">+1000 ms</string>
     <string name="warn_high_jitter">%1$s 抖动较大 (±%2$.1f ms)，建议重测</string>
     <string name="kind_sendspin">Sendspin static_delay (自动应用)</string>
     <string name="kind_sync_adjust">协议 sync_adjust (%1$s)</string>
