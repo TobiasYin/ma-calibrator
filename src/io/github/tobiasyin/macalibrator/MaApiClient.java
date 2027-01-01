@@ -43,6 +43,9 @@ public final class MaApiClient {
             super(message, cause);
             this.httpCode = 0;
         }
+        public boolean isAuthError() {
+            return httpCode == 401 || httpCode == 403;
+        }
     }
 
     public static final class EligiblePlayer {
@@ -385,45 +388,61 @@ public final class MaApiClient {
     }
 
     private String httpRequest(String method, String urlStr, String jsonBody, boolean withAuth) throws ApiException {
-        HttpURLConnection conn = null;
-        try {
-            URL url = new URL(urlStr);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod(method);
-            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            conn.setReadTimeout(READ_TIMEOUT_MS);
-            conn.setRequestProperty("Accept", "application/json");
-            if (withAuth && token != null && !token.isEmpty()) {
-                conn.setRequestProperty("Authorization", "Bearer " + token);
-            }
-            if (jsonBody != null) {
-                conn.setDoOutput(true);
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                byte[] bytes = jsonBody.getBytes(StandardCharsets.UTF_8);
-                conn.setFixedLengthStreamingMode(bytes.length);
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write(bytes);
+        // Retry once on transient network errors (e.g. waking from Android Doze / Wi-Fi reconnect
+        // or stale sockets after background freeze). Never retry HTTP 4xx/5xx responses.
+        ApiException lastIoErr = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(urlStr);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod(method);
+                conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                conn.setReadTimeout(READ_TIMEOUT_MS);
+                conn.setRequestProperty("Accept", "application/json");
+                // Avoid Android HttpURLConnection reusing half-closed keep-alive sockets after Doze
+                conn.setRequestProperty("Connection", "close");
+                if (withAuth && token != null && !token.isEmpty()) {
+                    conn.setRequestProperty("Authorization", "Bearer " + token);
+                }
+                if (jsonBody != null) {
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    byte[] bytes = jsonBody.getBytes(StandardCharsets.UTF_8);
+                    conn.setFixedLengthStreamingMode(bytes.length);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(bytes);
+                    }
+                }
+
+                int code = conn.getResponseCode();
+                InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+                String respText = readStream(is);
+
+                if (code < 200 || code >= 300) {
+                    String msg = extractErrorMessage(respText, code);
+                    throw new ApiException(msg, code);
+                }
+                return respText;
+            } catch (ApiException e) {
+                throw e;
+            } catch (IOException e) {
+                lastIoErr = new ApiException("Network error (" + urlStr + "): " + e.getMessage(), e);
+                if (attempt == 0) {
+                    try {
+                        Thread.sleep(600);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw lastIoErr;
+                    }
+                }
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
                 }
             }
-
-            int code = conn.getResponseCode();
-            InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
-            String respText = readStream(is);
-
-            if (code < 200 || code >= 300) {
-                String msg = extractErrorMessage(respText, code);
-                throw new ApiException(msg, code);
-            }
-            return respText;
-        } catch (ApiException e) {
-            throw e;
-        } catch (IOException e) {
-            throw new ApiException("Network error (" + urlStr + "): " + e.getMessage(), e);
-        } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
         }
+        throw lastIoErr;
     }
 
     private static String readStream(InputStream is) throws IOException {

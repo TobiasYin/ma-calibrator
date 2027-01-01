@@ -20,7 +20,9 @@
     <string name="login_connecting">Connecting to Music Assistant…</string>
     <string name="login_signing_in">Signing in and fetching speakers…</string>
     <string name="login_failed">Sign-in failed: %1$s</string>
-    <string name="login_expired">Connection failed or session expired: %1$s</string>
+    <string name="login_expired">Session expired (%1$s). Please sign in again.</string>
+    <string name="login_network_failed">Unable to reach server (%1$s). Saved login is still kept — tap Retry once network is ready.</string>
+    <string name="login_btn_retry_saved">Retry Connection (Saved Login)</string>
     <string name="login_signed_out">Signed out</string>
     <string name="how_it_works_title">How It Works</string>
     <string name="how_it_works_body">• Uses Music Assistant 2.11+ built-in Sendspin 1 Hz log-sweep chirp calibration stream — zero network command jitter.\n• Walk up to each speaker (20–40 cm away), tap Measure, and capture 20 chirps.\n• Automatically compensates phone/server crystal clock drift and writes back both native Sendspin (static_delay) and bridged AirPlay / Squeezelite (sync_adjust).</string>

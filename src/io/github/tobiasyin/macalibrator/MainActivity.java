@@ -86,6 +86,8 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
     private Screen currentScreen = Screen.LOGIN;
     private LinearLayout rootContainer;
     private String loggedInUser = "";
+    private boolean autoReconnectOnResume = false;
+    private boolean connectingInFlight = false;
 
     private List<MaApiClient.EligiblePlayer> eligiblePlayers = new ArrayList<>();
     private final Set<String> selectedIds = new LinkedHashSet<>();
@@ -172,6 +174,17 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (currentScreen == Screen.LOGIN
+                && autoReconnectOnResume
+                && !connectingInFlight
+                && !api.getToken().isEmpty()) {
+            verifySavedTokenAndLoad();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         ui.removeCallbacks(keepAliveTask);
@@ -218,6 +231,8 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
     // ==================== Auth & Bootstrap ====================
 
     private void verifySavedTokenAndLoad() {
+        if (connectingInFlight) return;
+        connectingInFlight = true;
         renderLoading(getString(R.string.login_connecting));
         netExec.execute(() -> {
             try {
@@ -225,6 +240,8 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
                 List<MaApiClient.EligiblePlayer> players = api.getEligiblePlayersEnriched();
                 MaApiClient.SessionState existing = api.getSession();
                 ui.post(() -> {
+                    connectingInFlight = false;
+                    autoReconnectOnResume = false;
                     loggedInUser = user;
                     eligiblePlayers = players;
                     orphanSession = existing;
@@ -233,7 +250,17 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
                     renderSelectScreen();
                 });
             } catch (Exception e) {
-                ui.post(() -> renderLoginScreen(getString(R.string.login_expired, e.getMessage())));
+                boolean isAuthErr = (e instanceof MaApiClient.ApiException)
+                        && ((MaApiClient.ApiException) e).isAuthError();
+                ui.post(() -> {
+                    connectingInFlight = false;
+                    // Auto-reconnect on foreground resume for transient network/Doze errors
+                    autoReconnectOnResume = !isAuthErr;
+                    String msg = isAuthErr
+                            ? getString(R.string.login_expired, e.getMessage())
+                            : getString(R.string.login_network_failed, e.getMessage());
+                    renderLoginScreen(msg);
+                });
             }
         });
     }
@@ -283,6 +310,13 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
             TextView tvMsg = makeText(message, 13, C_WARN, false);
             tvMsg.setPadding(0, 0, 0, dp(10));
             card.addView(tvMsg);
+        }
+
+        if (!api.getToken().isEmpty()) {
+            Button btnRetrySaved = makeButton(getString(R.string.login_btn_retry_saved),
+                    C_SUCCESS, Color.parseColor("#052E16"));
+            btnRetrySaved.setOnClickListener(v -> verifySavedTokenAndLoad());
+            card.addView(btnRetrySaved, marginTop(dp(4)));
         }
 
         card.addView(makeLabel(getString(R.string.login_server_url)));
@@ -388,6 +422,7 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
         btnRefresh.setOnClickListener(v -> refreshEligiblePlayers());
         Button btnLogout = makeSmallButton(getString(R.string.btn_switch_account), C_CARD);
         btnLogout.setOnClickListener(v -> {
+            autoReconnectOnResume = false;
             prefs.edit().remove(KEY_TOKEN).apply();
             api.setToken("");
             renderLoginScreen(getString(R.string.login_signed_out));
@@ -648,9 +683,16 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
                     renderSelectScreen();
                 });
             } catch (Exception e) {
+                boolean isAuthErr = (e instanceof MaApiClient.ApiException)
+                        && ((MaApiClient.ApiException) e).isAuthError();
                 ui.post(() -> {
-                    toast(getString(R.string.toast_refresh_failed, e.getMessage()));
-                    renderSelectScreen();
+                    if (isAuthErr) {
+                        autoReconnectOnResume = false;
+                        renderLoginScreen(getString(R.string.login_expired, e.getMessage()));
+                    } else {
+                        toast(getString(R.string.toast_refresh_failed, e.getMessage()));
+                        renderSelectScreen();
+                    }
                 });
             }
         });
@@ -686,9 +728,16 @@ public final class MainActivity extends Activity implements AudioCaptureEngine.L
                     renderMeasureScreen();
                 });
             } catch (Exception e) {
+                boolean isAuthErr = (e instanceof MaApiClient.ApiException)
+                        && ((MaApiClient.ApiException) e).isAuthError();
                 ui.post(() -> {
-                    toast(getString(R.string.toast_start_failed, e.getMessage()));
-                    renderSelectScreen();
+                    if (isAuthErr) {
+                        autoReconnectOnResume = false;
+                        renderLoginScreen(getString(R.string.login_expired, e.getMessage()));
+                    } else {
+                        toast(getString(R.string.toast_start_failed, e.getMessage()));
+                        renderSelectScreen();
+                    }
                 });
             }
         });
